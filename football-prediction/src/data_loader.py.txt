@@ -1,0 +1,18 @@
+import pandas as pd
+import glob
+import os
+
+def load_and_merge_data(data_folder='../data'):
+    all_files = glob.glob(os.path.join(data_folder, 'E0*.csv'))
+    if not all_files:
+        raise FileNotFoundError(f"在 {data_folder} 下未找到 CSV 文件")
+    dfs = []
+    for f in all_files:
+        df = pd.read_csv(f, encoding='utf-8-sig')
+        dfs.append(df)
+    data = pd.concat(dfs, ignore_index=True)
+    data['Date'] = data['Date'].astype(str).str.split(',').str[0]
+    data['Date'] = pd.to_datetime(data['Date'], format='%d/%m/%Y', errors='coerce')
+    data = data.dropna(subset=['Date'])
+    data = data.sort_values('Date').reset_index(drop=True)
+    return data

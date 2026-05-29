@@ -1,0 +1,48 @@
+import pandas as pd
+import numpy as np
+
+def expand_match_records(df):
+    records = []
+    for idx, row in df.iterrows():
+        records.append({'Date': row['Date'], 'team': row['HomeTeam'], 'match_id': idx, 'role': 'home',
+                        'HS': row['HS'], 'HST': row['HST'], 'HC': row['HC']})
+        records.append({'Date': row['Date'], 'team': row['AwayTeam'], 'match_id': idx, 'role': 'away',
+                        'HS': row['AS'], 'HST': row['AST'], 'HC': row['AC']})
+    return pd.DataFrame(records)
+
+def compute_rolling_features(df, window=5):
+    df = df.copy()
+    df['match_id'] = df.index
+    team_perf = expand_match_records(df)
+    team_perf = team_perf.sort_values(['team', 'Date']).reset_index(drop=True)
+    stat_cols = ['HS', 'HST', 'HC']
+    def _rolling(group):
+        group = group.copy()
+        for col in stat_cols:
+            group[f'{col}_roll{window}_avg'] = group[col].shift(1).rolling(window, min_periods=1).mean()
+        return group
+    team_perf = team_perf.groupby('team', group_keys=False).apply(_rolling)
+    home_stats = team_perf[team_perf['role'] == 'home'][['match_id'] + [f'{c}_roll{window}_avg' for c in stat_cols]]
+    home_stats = home_stats.set_index('match_id')
+    home_stats = home_stats.rename(columns={f'{c}_roll{window}_avg': f'H_{c}_roll{window}_avg' for c in stat_cols})
+    away_stats = team_perf[team_perf['role'] == 'away'][['match_id'] + [f'{c}_roll{window}_avg' for c in stat_cols]]
+    away_stats = away_stats.set_index('match_id')
+    away_stats = away_stats.rename(columns={f'{c}_roll{window}_avg': f'A_{c}_roll{window}_avg' for c in stat_cols})
+    df = df.join(home_stats, on='match_id')
+    df = df.join(away_stats, on='match_id')
+    return df
+
+def add_bet365_features(df):
+    df = df.copy()
+    for col in ['B365H', 'B365A', 'B365CH']:
+        df[col] = pd.to_numeric(df[col], errors='coerce')
+    df['odds_change'] = df['B365CH'] - df['B365H']
+    df['H_shot_accuracy'] = df['H_HST_roll5_avg'] / (df['H_HS_roll5_avg'] + 1e-6)
+    df['corner_diff'] = df['H_HC_roll5_avg'] - df['A_HC_roll5_avg']
+    return df
+
+def prepare_features(df):
+    df = compute_rolling_features(df)
+    df = add_bet365_features(df)
+    df['target'] = (df['FTR'] == 'H').astype(int)
+    return df

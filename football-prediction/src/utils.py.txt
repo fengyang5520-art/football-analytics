@@ -1,0 +1,14 @@
+import pandas as pd
+
+def get_team_recent_avg(team_name, df_history, n_last=5):
+    records = []
+    for _, row in df_history.iterrows():
+        if row['HomeTeam'] == team_name:
+            records.append({'Date': row['Date'], 'HS': row['HS'], 'HST': row['HST'], 'HC': row['HC']})
+        elif row['AwayTeam'] == team_name:
+            records.append({'Date': row['Date'], 'HS': row['AS'], 'HST': row['AST'], 'HC': row['AC']})
+    if not records:
+        raise ValueError(f"未找到球队 {team_name}")
+    team_df = pd.DataFrame(records).sort_values('Date', ascending=False)
+    last_n = team_df.head(n_last)
+    return last_n['HS'].mean(), last_n['HST'].mean(), last_n['HC'].mean()

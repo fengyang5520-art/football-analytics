@@ -1,0 +1,24 @@
+import xgboost as xgb
+from sklearn.metrics import accuracy_score
+
+def train_and_save_model(data, model_path='../models/xgboost_model.json'):
+    feature_cols = [
+        'H_HS_roll5_avg', 'H_HST_roll5_avg', 'H_HC_roll5_avg',
+        'A_HS_roll5_avg', 'A_HST_roll5_avg', 'A_HC_roll5_avg',
+        'H_shot_accuracy', 'corner_diff', 'odds_change', 'B365H', 'B365A'
+    ]
+    X = data[feature_cols]
+    y = data['target']
+    split_idx = int(len(data) * 0.8)
+    X_train, X_test = X.iloc[:split_idx], X.iloc[split_idx:]
+    y_train, y_test = y.iloc[:split_idx], y.iloc[split_idx:]
+    model = xgb.XGBClassifier(n_estimators=200, max_depth=6, learning_rate=0.05,
+                              subsample=0.8, colsample_bytree=0.8, random_state=42,
+                              eval_metric='logloss', use_label_encoder=False)
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+    acc = accuracy_score(y_test, y_pred)
+    print(f"测试集准确率: {acc:.4f}")
+    model.save_model(model_path)
+    print(f"模型已保存至 {model_path}")
+    return model

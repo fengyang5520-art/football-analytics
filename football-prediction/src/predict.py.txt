@@ -1,0 +1,14 @@
+import xgboost as xgb
+from utils import get_team_recent_avg
+
+def predict_match(model_path, hist_df, home_team, away_team, B365H, B365A, B365CH):
+    model = xgb.XGBClassifier()
+    model.load_model(model_path)
+    h_HS, h_HST, h_HC = get_team_recent_avg(home_team, hist_df)
+    a_HS, a_HST, a_HC = get_team_recent_avg(away_team, hist_df)
+    H_shot_accuracy = h_HST / (h_HS + 1e-6)
+    corner_diff = h_HC - a_HC
+    odds_change = B365CH - B365H
+    features = [[h_HS, h_HST, h_HC, a_HS, a_HST, a_HC, H_shot_accuracy, corner_diff, odds_change, B365H, B365A]]
+    prob_home = model.predict_proba(features)[0][1]
+    return prob_home
